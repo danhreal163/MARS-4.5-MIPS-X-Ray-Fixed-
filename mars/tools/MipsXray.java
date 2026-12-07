@@ -63,6 +63,7 @@ import mars.mips.hardware.AccessNotice;
 import mars.mips.hardware.AddressErrorException;
 import mars.mips.hardware.Memory;
 import mars.mips.hardware.MemoryAccessNotice;
+import mars.mips.hardware.RegisterFile;
 import mars.mips.instructions.BasicInstruction;
 import mars.mips.instructions.BasicInstructionFormat;
 import mars.venus.RunAssembleAction;
@@ -492,6 +493,7 @@ class DatapathAnimation extends JPanel
 	 private HashMap<String, String> registerEquivalenceTable;
 
 	 private String instructionCode;
+	 private boolean branchTaken;
 	 
 	 private int countRegLabel;
 	 private int countALULabel;
@@ -538,6 +540,7 @@ class DatapathAnimation extends JPanel
 		 counter = 0;
 		 justStarted = true;
 		 instructionCode = instructionBinary;
+		 branchTaken = evaluateBranchTaken(instructionCode);
 		 
 		 //declaration of labels definition.
 		 opcodeEquivalenceTable = new  HashMap<String, String>();
@@ -639,9 +642,19 @@ class DatapathAnimation extends JPanel
 					isText = datapath_mapItem.getElementsByTagName("is_text");
 					
 					for(int j= 0; j < index_vertex.getLength(); j++){
-						Vertex vert = new Vertex(Integer.parseInt(index_vertex.item(j).getTextContent()), Integer.parseInt(init.item(j).getTextContent()),
+						int vIndex = Integer.parseInt(index_vertex.item(j).getTextContent());
+						String vColor = color.item(j).getTextContent();
+						if(instructionCode.substring(0,6).matches("0001[0-1][0-1]") && !branchTaken){
+							if(vIndex == 15 || vIndex == 17 || vIndex == 87 || (vIndex >= 88 && vIndex <= 92)){
+								vColor = "238#221#130";
+							}
+							else if(vIndex == 79 || vIndex == 82 || vIndex == 83 || vIndex == 84 || vIndex == 85){
+								vColor = "100#100#100";
+							}
+						}
+						Vertex vert = new Vertex(vIndex, Integer.parseInt(init.item(j).getTextContent()),
 								Integer.parseInt(end.item(j).getTextContent()), name.item(j).getTextContent(), Integer.parseInt(other_axis.item(j).getTextContent()),
-								Boolean.parseBoolean(isMovingXaxis.item(j).getTextContent()), color.item(j).getTextContent(), targetVertex.item(j).getTextContent(), Boolean.parseBoolean(isText.item(j).getTextContent()));
+								Boolean.parseBoolean(isMovingXaxis.item(j).getTextContent()), vColor, targetVertex.item(j).getTextContent(), Boolean.parseBoolean(isText.item(j).getTextContent()));
 						vertexList.add(vert);
 					}
 				}
@@ -1325,7 +1338,7 @@ class DatapathAnimation extends JPanel
 			 textLabel = isJ ? " " : (isR ? safeLookup(functionEquivalenceTable, instructionCode.substring(26,32)) : safeLookup(opcodeEquivalenceTable, op));
 		 }
 		 else if(v.getName().equals("CP+4")){
-			 textLabel = isBranch ? "PC+OFFSET" : (isJ ? "JUMP" : "PC+4");
+			 textLabel = (isBranch && branchTaken) ? "PC+OFFSET" : (isJ ? "JUMP" : "PC+4");
 		 }
 		 else if(v.getName().equals("WRITING")){
 			 textLabel = (isR || isI || isLoad) ? "WRITING" : " ";
@@ -1343,6 +1356,25 @@ class DatapathAnimation extends JPanel
 		 }
 
 
+	 }
+
+	 private boolean evaluateBranchTaken(String code){
+		 if(code == null || code.length() < 32){
+			 return false;
+		 }
+		 String op = code.substring(0,6);
+		 if(!op.matches("0001[0-1][0-1]")){
+			 return false;
+		 }
+		 int rs = Integer.parseInt(code.substring(6,11), 2);
+		 int rt = Integer.parseInt(code.substring(11,16), 2);
+		 int rsVal = RegisterFile.getValue(rs);
+		 int rtVal = RegisterFile.getValue(rt);
+		 if(op.equals("000100")) return rsVal == rtVal;
+		 if(op.equals("000101")) return rsVal != rtVal;
+		 if(op.equals("000110")) return rsVal <= 0;
+		 if(op.equals("000111")) return rsVal > 0;
+		 return false;
 	 }
 
 	 private String safeLookup(HashMap<String, String> table, String key){

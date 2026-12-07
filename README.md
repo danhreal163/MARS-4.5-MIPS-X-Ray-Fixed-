@@ -34,10 +34,12 @@ Phiên bản trong kho này giữ nguyên toàn bộ lõi mô phỏng MARS 4.5 v
   - Lệnh **BRANCH** vẽ dư nhãn `"opcode"` tại `(25, 440)` đè lên chữ `"Control Signals"`, đảo thứ tự `rt rs`, và tô sai màu `Immediate` (cyan thay vì cam).
   - Giá trị tức thời (immediate) 16-bit luôn đọc theo kiểu không dấu (số âm `-4` bị hiện thành `65532`).
   - Lệnh **JUMP** căn lệch vị trí mnemonic; animation chữ `"WRITING"` chỉ hiện ở lệnh `LOAD` mà bỏ sót `R-type` và `I-type`; không có hàm bảo vệ khi tra bảng bị `null`.
+  - Lệnh **BRANCH** (`beq`, `bne`, `blez`, `bgtz`) ở bản gốc luôn tô cố định theo nhánh nhảy ngay cả khi điều kiện sai.
   - Chuỗi tác giả ở dòng 133 chứa ký tự UTF-8 có dấu gây lỗi biên dịch trên Windows nếu không truyền `-encoding UTF-8`.
 - **Cách sửa:**
   - Sửa `setUpInstructionInfo()` hiển thị đúng thứ tự: **R-type** (`mnemonic rd rs rt`), **LOAD/STORE** (`rt M[ rs + signed_imm16 ]`), **BRANCH** (`rs rt signed_imm16`), **I-type** (`rt rs imm`, tự động dùng không dấu cho `andi`/`ori`/`xori`/`lui` và có dấu cho nhóm còn lại), **JUMP** (căn trái `x = 25`).
   - Xóa nhãn `"opcode"` vẽ trùng tọa độ trên **BRANCH** và đổi màu chữ `Immediate` sang cam (`orange1`).
+  - Bổ sung `evaluateBranchTaken()` đọc giá trị thanh ghi thực tế từ `RegisterFile` để chọn động đường qua **Branch MUX**: khi điều kiện nhánh **đúng** thì tô màu cam nhạt về `PC` (`PC+4+offset`, hiện `PC+OFFSET`); khi điều kiện **sai** (ví dụ `bne $s3, $s4` với `$s3 == $s4`) thì tắt xám tín hiệu điều kiện `Zero`/`AND` và cho `PC+4` (vàng nhạt) đi qua Branch MUX về `PC` (hiện `PC+4`).
   - Bổ sung `safeLookup()` và `parseBinToSignedInt()`.
   - Viết lại `printTextDtoU()` để hiển thị đúng `READING`, `ALUVALUE`, `CP+4` (`PC+4` / `PC+OFFSET` / `JUMP`), và `WRITING` (bật cho cả `R-type`, `I-type`, `LOAD`).
   - Chuyển các ký tự có dấu sang Unicode escape thuần ASCII (`\uXXXX`) và biên dịch lại `Mars.jar` bằng **JDK 8**.
@@ -73,7 +75,6 @@ Mở công cụ kiểm tra datapath:
 ---
 
 ## Giới hạn hiện tại
-- Lệnh **BRANCH** (`beq`, `bne`) trong MIPS X-Ray luôn hiển thị theo nhánh nhảy (*taken*) để minh họa đường rẽ nhánh, chưa thay đổi màu động theo kết quả cờ `Zero` thực tế tại thời điểm thực thi.
 - Các lệnh `jr` / `jal` dùng chung bảng màu của nhóm `R-type` / `J-type` theo 6 bit opcode.
 - Các cửa sổ chi tiết từng khối con (`registerDatapath.xml`, `controlDatapath.xml`, `ALUcontrolDatapath.xml`) giữ nguyên như bản MARS 4.5 gốc.
 
